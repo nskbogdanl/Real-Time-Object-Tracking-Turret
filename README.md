@@ -25,13 +25,13 @@ Real-time computer vision system that searches target classes (Santas) using ult
 ## Features
 
 -  Cross-platform support (Windows/Linux) and CUDA/ROCm support
--  Auto-detection of arduino's port
+-  Auto-detection of Arduino's port
 -  Auto-reconnect to Arduino
 -  Real-time webcam video processing  
 -  Object detection using Ultralytics YOLO26
 -  Selects object (class: Santa) closest to frame center as target
 -  EMA filtering - wasn't really necessary, but it fixes a small jitter
--  Dead zone - servos can't aim absolute precisly, so I added small error tolerance to save the PID logic's sanity.
+-  Dead zone - servos can't aim absolute precisely, so I added small error tolerance to save the PID logic's sanity.
 -  PID control - made for smoother aiming
 -  Controls 2-axis servo system via Arduino (Serial)
 
@@ -39,7 +39,7 @@ Real-time computer vision system that searches target classes (Santas) using ult
 
 - Red box → active target  
 - Green boxes → other detections  
-- If target lost (threshhold: 200ms) → servos stop 
+- If target lost (threshold: 200ms) → servos stop 
 
 ## Project Structure
 
