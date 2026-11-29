@@ -97,7 +97,7 @@ Real-time computer vision system that searches target classes (Santas) using ult
    - 90 = stop, 180 = max speed CW, 0 = max speed CCW
 7. **Target lost** - if no `Santa` box is detected for **0.2 s**, the servos are commanded back to neutral (`90,90`).
    - The PID state (integral, derivative, EMA) resets on the next detection to avoid a "kick".
-   - Arduino-side watchdog (500 ms) independently returns servos to center if no data arrives.
+   - Arduino-side watchdog (500 ms) independently stops servos if no data arrives.
 
 ## Installation
 
