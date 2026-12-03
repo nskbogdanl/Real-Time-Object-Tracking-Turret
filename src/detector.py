@@ -5,7 +5,7 @@ os.environ["OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS"] = "0"
 import sys
 import time
 import threading
-from queue import Queue
+from queue import Queue, Empty
 from pathlib import Path
 
 import cv2
@@ -36,6 +36,8 @@ KI = 0.005
 KD = 0.03
 ALPHA = 0.2
 DEAD_ZONE = 15
+
+stop_event = threading.Event()
 
 
 def find_arduino_port():
@@ -72,6 +74,7 @@ def find_camera(max_cameras=10):
 
 def ensure_arduino():
     global arduino
+    ARDUINO_PORT = find_arduino_port()
     if ARDUINO_PORT is None:
         arduino = None
         return
@@ -87,17 +90,15 @@ def ensure_arduino():
 
 def camera_thread():
     global cap
-    while True:
+    while not stop_event.is_set():
         ret, frame = cap.read()
         if not ret:
             print("❌ Failed to get frame")
-            exit(1)
+            stop_event.set()
+            break
         if frame_queue.full():
-            try:
-                frame_queue.get_nowait()
-            except:
-                pass
-
+            try: frame_queue.get_nowait()
+            except Empty: pass
         frame_queue.put_nowait(frame)
 
 cam_thread = threading.Thread(target=camera_thread, daemon=True)
@@ -132,7 +133,7 @@ print(f"1. Model loaded in {time.time() - t0:.2f} sec")
 torch.set_num_threads(4)
 
 print("2. Warming up model...")
-dummy = np.zeros((640, 640, 3), dtype=np.uint8)
+dummy = np.zeros((CAM_HEIGHT, CAM_WIDTH, 3), dtype=np.uint8)
 t_warm = time.time()
 
 model(dummy, imgsz=640, device=DEVICE, verbose=False)
@@ -150,8 +151,8 @@ cap.set(cv2.CAP_PROP_FRAME_WIDTH, CAM_WIDTH)
 cap.set(cv2.CAP_PROP_FRAME_HEIGHT, CAM_HEIGHT)
 cap.set(cv2.CAP_PROP_FPS, CAM_FPS)
 
-print(f"5. Camera opened. FPS: {CAM_FPS}"
-      f"Width: {CAM_WIDTH}, Height: {CAM_HEIGHT}")
+print(f"5. Camera opened. FPS: {cap.get(cv2.CAP_PROP_FPS)}, " +
+      f"Width: {cap.get(cv2.CAP_PROP_FRAME_WIDTH)}, Height: {cap.get(cv2.CAP_PROP_FRAME_HEIGHT)}")
 print("Press 'q' to exit")
 
 target_lost = True
@@ -169,10 +170,10 @@ if not santa_ids:
 cam_thread.start()
 
 try:
-    while True:
+    while not stop_event.is_set():
         try:
             frame = frame_queue.get(timeout=1)
-        except:
+        except Empty:
             continue
 
         ensure_arduino()
@@ -284,7 +285,10 @@ try:
                         if current_time - last_send_time >= SEND_INTERVAL:
                             msg = f"{servo_x},{servo_y}\n"
                             print(f"Sending to Arduino: {msg.strip()}")
-                            arduino.write(msg.encode())
+                            try:
+                                arduino.write(msg.encode())
+                            except Exception as e:
+                                print(f"Error sending to Arduino: {e}")
                             last_send_time = current_time
                     else:
                         print(f"Arduino not connected, center of target: {x_center}, {y_center}")
@@ -302,19 +306,26 @@ try:
                 print("Santa lost, timeout reached")
                 target_lost = True
                 if arduino:
-                    arduino.write(b"90,90\n")
+                    try:
+                        arduino.write(b"90,90\n")
+                    except Exception as e:
+                        print(f"Error sending to Arduino: {e}")
 
         cv2.imshow("YOLO Webcam", frame)
 
         if cv2.waitKey(1) & 0xFF == ord('q'):
             if arduino:
                 print("EXIT")
-                arduino.write(b"90,90\n")
-                time.sleep(0.2)
+                try:
+                    arduino.write(b"90,90\n")
+                    time.sleep(0.2)
+                except Exception as e:
+                    print(f"Error sending to Arduino: {e}")
             break
 finally:
     cap.release()
     cv2.destroyAllWindows()
+    stop_event.set()
     cam_thread.join(timeout=2)
     if arduino and arduino.is_open:
         arduino.close()
