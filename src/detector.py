@@ -2,18 +2,40 @@ import os
 
 os.environ["OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS"] = "0"
 
-import cv2
-from ultralytics import YOLO
+import sys
 import time
+import threading
+from queue import Queue
+from pathlib import Path
+
+import cv2
 import numpy as np
 import torch
 import serial
-from pathlib import Path
+from ultralytics import YOLO
 from serial.tools import list_ports
-import sys
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-MODEL_PATH = BASE_DIR / "models" /"santa_claus_weights.pt"
+MODEL_PATH = BASE_DIR / "models" / "santa_claus_weights.pt"
+
+# Arduino settings
+ARDUINO_PORT = None
+BAUDRATE = 9600
+SEND_INTERVAL = 0.05  # 20 Hz
+
+# Camera settings
+CAM_WIDTH = 1280
+CAM_HEIGHT = 720
+CAM_FPS = 90
+
+CLASS_NAME = "Santa"
+
+# PID parameters
+KP = 0.1
+KI = 0.005
+KD = 0.03
+ALPHA = 0.2
+DEAD_ZONE = 15
 
 
 def find_arduino_port():
@@ -47,6 +69,7 @@ def find_camera(max_cameras=10):
         cap.release()
     return None
 
+
 def ensure_arduino():
     global arduino
     if ARDUINO_PORT is None:
@@ -62,13 +85,29 @@ def ensure_arduino():
             arduino = None
 
 
+def camera_thread():
+    global cap
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            print("❌ Failed to get frame")
+            exit(1)
+        if frame_queue.full():
+            try:
+                frame_queue.get_nowait()
+            except:
+                pass
+
+        frame_queue.put_nowait(frame)
+
+cam_thread = threading.Thread(target=camera_thread, daemon=True)
+frame_queue = Queue(maxsize=1)
+
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 print(f"Using: {DEVICE}")
 
 # Arduino settings
 ARDUINO_PORT = find_arduino_port()
-BAUDRATE = 9600
-SEND_INTERVAL = 0.05  # 20 Hz
 last_seen_time = time.time()
 last_send_time = 0
 
@@ -80,7 +119,7 @@ if ARDUINO_PORT is not None:
     except Exception as e:
         print(f"❌ Failed to connect to Arduino: {e}")
 else:
-    print(f"❌ Failed to find Arduino port")
+    print("❌ Failed to find Arduino port")
 
 print("0. Program started")
 t0 = time.time()
@@ -103,38 +142,38 @@ print(f"3. Warm-up completed in {time.time() - t_warm:.2f} sec")
 print("4. Opening camera")
 cap = find_camera()
 
-if cap == None or not cap.isOpened():
+if cap is None or not cap.isOpened():
     print("❌ Failed to open webcam")
     exit(1)
 
-CAM_WIDTH = cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-CAM_HEIGHT = cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 640)
-CAM_FPS = cap.set(cv2.CAP_PROP_FPS, 90)
+cap.set(cv2.CAP_PROP_FRAME_WIDTH, CAM_WIDTH)
+cap.set(cv2.CAP_PROP_FRAME_HEIGHT, CAM_HEIGHT)
+cap.set(cv2.CAP_PROP_FPS, CAM_FPS)
 
 print(f"5. Camera opened. FPS: {CAM_FPS}"
       f"Width: {CAM_WIDTH}, Height: {CAM_HEIGHT}")
 print("Press 'q' to exit")
 
-# PID parameters
-KP = 0.1
-KI = 0.005
-KD = 0.03
+target_lost = True
+
 error_x = 0
 error_y = 0
-ALPHA = 0.2
-
-DEAD_ZONE = 15
 
 filtered_x = None
 filtered_y = None
-target_lost = True
+
+santa_ids = [k for k, v in model.names.items() if v == CLASS_NAME]
+if not santa_ids:
+    raise ValueError(f"class '{CLASS_NAME}' not found in model.names")
+
+cam_thread.start()
 
 try:
     while True:
-        ret, frame = cap.read()
-        if not ret:
-            print("❌ Failed to get frame")
-            break
+        try:
+            frame = frame_queue.get(timeout=1)
+        except:
+            continue
 
         ensure_arduino()
 
@@ -145,7 +184,8 @@ try:
             imgsz=640,
             conf=0.5,
             device=DEVICE,
-            verbose=False
+            verbose=False,
+            classes=santa_ids
         )
         result = results[0]
 
@@ -153,19 +193,10 @@ try:
             frame_center_x = frame_width / 2
             frame_center_y = frame_height / 2
 
-            santa_boxes = []
-
-            for box in result.boxes:
-                class_index = int(box.cls[0])
-                class_name = model.names[class_index]
-
-                if class_name == "Santa":
-                    santa_boxes.append(box)
-
-            best_box = None
+            best_idx = None
             min_distance = float("inf")
 
-            for box in santa_boxes:
+            for i, box in enumerate(result.boxes):
                 x1, y1, x2, y2 = box.xyxy[0]
                 box_center_x = (x1 + x2) / 2
                 box_center_y = (y1 + y2) / 2
@@ -173,19 +204,19 @@ try:
                 distance = (
                     (box_center_x - frame_center_x) ** 2 +
                     (box_center_y - frame_center_y) ** 2
-                    ) ** 0.5
+                    )
 
                 if distance < min_distance:
                     min_distance = distance
-                    best_box = box
+                    best_idx = i
 
-            for box in santa_boxes:
+            for i, box in enumerate(result.boxes):
                 x1, y1, x2, y2 = box.xyxy[0]
                 conf = box.conf[0].item()
                 class_index = int(box.cls[0])
                 class_name = model.names[class_index]
 
-                if box is best_box:
+                if i == best_idx:
                     if target_lost or arduino is None:
                         last_seen_time = time.time()
                         integral_x = 0
@@ -262,7 +293,7 @@ try:
                     label = f"Santa {conf:.2f}"
 
                 cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), color, 2)
-                cv2.putText(frame, label, (int(x1), int(y1) - 10), 
+                cv2.putText(frame, label, (int(x1), int(y1) - 10),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
         else:
             if time.time() - last_seen_time < 0.2:
@@ -284,5 +315,6 @@ try:
 finally:
     cap.release()
     cv2.destroyAllWindows()
-    if arduino:
+    cam_thread.join(timeout=2)
+    if arduino and arduino.is_open:
         arduino.close()

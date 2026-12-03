@@ -1,4 +1,4 @@
-# Real-Time Object Tracking Turret (Work in Progress)
+# Real-Time Object Tracking Turret
 Real-time computer vision system that searches target classes (Santas) using ultralytics, if found, calculates and gives instructions for aiming to Arduino, that controls a dual-axis servo turret.
 
 ## Preview (a little bit outdated):
