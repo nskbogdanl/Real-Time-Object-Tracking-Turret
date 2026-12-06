@@ -136,6 +136,16 @@ Example:
 - Fixed inference size (640)
 - Rate-Limited Serial Communication
 
+## TODO
+- [ ] Rebuild the dataset to improve the model's performance: delete class "not a santa", reduce the quantity of negative samples (to ~10-15%) and make them more difficult, add more images with Santa
+- [ ] Compare the difference before and after
+- [ ] Train the lighter model (yolo26s)
+- [ ] Add this new model to comparison
+- [ ] Add the analysis in README
+- [ ] Make a new, better hull, install sliding contact and camera on it
+- [ ] Tune the PID and EMA
+- [ ] Replace the old preview in GitHub
+
 ## Author
 
 Bogdan Lomp  
