@@ -1,2 +1,4 @@
 .vscode/
 runs/
+src/train.py
+data/
