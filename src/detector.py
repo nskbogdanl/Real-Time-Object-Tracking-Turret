@@ -18,6 +18,8 @@ from serial.tools import list_ports
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODEL_PATH = BASE_DIR / "models" / "santa_claus_weights.pt"
 
+CONFIDENCE_THRESHOLD = 0.6
+
 # Arduino settings
 ARDUINO_PORT = None
 BAUDRATE = 9600
@@ -62,7 +64,7 @@ def find_arduino_port():
 
 def find_camera(max_cameras=10):
     for index in range(max_cameras):
-        cap = cv2.VideoCapture(index)
+        cap = cv2.VideoCapture(index, cv2.CAP_V4L2)
         if cap.isOpened():
             ret, frame = cap.read()
             if ret:
@@ -147,6 +149,8 @@ if cap is None or not cap.isOpened():
     print("❌ Failed to open webcam")
     exit(1)
 
+cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
+cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 3)
 cap.set(cv2.CAP_PROP_FRAME_WIDTH, CAM_WIDTH)
 cap.set(cv2.CAP_PROP_FRAME_HEIGHT, CAM_HEIGHT)
 cap.set(cv2.CAP_PROP_FPS, CAM_FPS)
@@ -183,7 +187,7 @@ try:
         results = model(
             frame,
             imgsz=640,
-            conf=0.5,
+            conf=CONFIDENCE_THRESHOLD,
             device=DEVICE,
             verbose=False,
             classes=santa_ids
