@@ -27,8 +27,8 @@ Real-time computer vision system that searches target classes (Santas) using ult
 -  Cross-platform support (Windows/Linux) and CUDA/ROCm support
 -  Auto-detection of Arduino's port
 -  Auto-reconnect to Arduino
--  Real-time webcam video processing  
--  Object detection using Ultralytics YOLO26
+-  Real-time webcam video processing in separate thread
+-  Object detection using Ultralytics YOLO26 in main thread
 -  Selects object (class: Santa) closest to frame center as target
 -  EMA filtering - wasn't really necessary, but it fixes a small jitter
 -  Dead zone - servos can't aim absolute precisely, so I added small error tolerance to save the PID logic's sanity.
@@ -137,10 +137,10 @@ Example:
 - Rate-Limited Serial Communication
 
 ## TODO
-- [ ] Rebuild the dataset to improve the model's performance: delete class "not a santa", reduce the quantity of negative samples (to ~10-15%) and make them more difficult, add more images with Santa
-- [ ] Compare the difference before and after
-- [ ] Train the lighter model (yolo26s)
-- [ ] Add this new model to comparison
+- [X] Rebuild the dataset to improve the model's performance: delete class "not a santa", reduce the quantity of negative samples (to ~10-15%) and make them more difficult, add more images with Santa
+- [X] Compare the difference before and after
+- [X] Train the lighter model ~~(yolo26s)~~ yolo26n
+- [X] Add this new model to comparison
 - [ ] Add the analysis in README
 - [ ] Make a new, better hull, install sliding contact and camera on it
 - [ ] Tune the PID and EMA
