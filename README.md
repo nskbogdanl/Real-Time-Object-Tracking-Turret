@@ -141,10 +141,11 @@ Example:
 
 **Dataset changes:** removed the "not a santa" class, reduced negative samples to ~10-15%, made them harder, cleaned and edited old data labeling and added more Santa images.
 
-**Conclusion:** For my task and pretty small dataset (~500 images), the smallest model is more than enough, which is very good news: it gives me higher FPS and lower latency for targeting. Compared to the YOLO26m baseline on the final validation set, YOLO26n is 1.87× faster and improves mAP50 from 0.620 to 0.891 and mAP50-95 from 0.348 to 0.635. This gain comes from both the new data and retraining, not from the smaller architecture itself. While editing the dataset and evaluating the models, I found that my model performed poorly in scenes with 3+ objects (pre-final dataset). I fixed this by simply adding ~25 such images to the dataset, and in my tests the model then detected these cases reliably.
+**Conclusion:** For my task and pretty small dataset (~500 images), the smallest model is more than enough, which is very good news: it gives me higher FPS and lower latency for targeting. Compared to the YOLO26m baseline on the final validation set, YOLO26n is 1.87x faster and improves mAP50 from 0.620 to 0.891 and mAP50-95 from 0.348 to 0.635. This gain comes from both the new data and retraining, not from the smaller architecture itself. While editing the dataset and evaluating the models, I found that my model performed poorly in scenes with 3+ objects (pre-final dataset). I fixed this by simply adding ~25 such images to the dataset, and in my tests the model then detected these cases reliably.
 
 ## Optimizations Used
 
+- Lightweight model: YOLO26n has the lowest inference time of the tested models (see [Model Comparison](#model-comparison)).
 - YOLO-model warm-up - reduces initial inference latency.
 - Threaded video capture: frames are read in a separate thread, while inference runs in the main thread.
 - PyTorch thread limit - limits PyTorch CPU threads at 4 threads.
