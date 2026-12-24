@@ -129,10 +129,27 @@ Example:
 120,45
 ```
 
+## Model Comparison
+
+| Model | Dataset train | Dataset eval | Precision | Recall | mAP50 | mAP50-95 | Inference (median)| Speedup |
+|---|---|---|---|---|---|---|---|---|
+| YOLO26m | old | old | 0.838 | 0.755 | 0.789 | 0.532 | 8.05ms | 1.00x |
+| YOLO26m | old | final | 0.649 | 0.853 | 0.620 | 0.348 | 8.05ms | 1.00x |
+| YOLO26s | pre-final | pre-final |0.950 | 0.903 | 0.954 | 0.674 | 5.09ms | 1.58x |
+| YOLO26s | final | final | 0.881 | 0.868 | 0.883 | 0.651 | 5.14ms | 1.57x |
+| YOLO26n | final | final | 0.939 | 0.830 | 0.891 | 0.635 | 4.31ms | 1.87x |
+
+**Dataset changes:** removed the "not a santa" class, reduced negative samples to ~10-15%, made them harder, cleaned and edited old data labeling and added more Santa images.
+
+**Conclusion:** For my task and pretty small dataset (~500 images), the smallest model is more than enough, which is very good news: it gives me higher FPS and lower latency for targeting. Compared to the YOLO26m baseline on the final validation set, YOLO26n is 1.87× faster and improves mAP50 from 0.620 to 0.891 and mAP50-95 from 0.348 to 0.635. This gain comes from both the new data and retraining, not from the smaller architecture itself. While editing the dataset and evaluating the models, I found that my model performed poorly in scenes with 3+ objects (pre-final dataset). I fixed this by simply adding ~25 such images to the dataset, and in my tests the model then detected these cases reliably.
+
 ## Optimizations Used
 
 - YOLO-model warm-up - reduces initial inference latency.
-- Thread Optimization - limits PyTorch CPU threads to reduce overhead.
+- Threaded video capture: frames are read in a separate thread, while inference runs in the main thread.
+- PyTorch thread limit - limits PyTorch CPU threads at 4 threads.
+- MJPG capture format - requests compressed frames to allow higher camera FPS (without it, my 90 FPS camera ran at only 10 FPS)
+- Latest-frame buffer: a single-slot queue drops old frames to keep latency lower.
 - Fixed inference size (640)
 - Rate-Limited Serial Communication
 
@@ -141,7 +158,7 @@ Example:
 - [X] Compare the difference before and after
 - [X] Train the lighter model ~~(yolo26s)~~ yolo26n
 - [X] Add this new model to comparison
-- [ ] Add the analysis in README
+- [X] Add the analysis in README
 - [ ] Make a new, better hull, install sliding contact and camera on it
 - [ ] Tune the PID and EMA
 - [ ] Replace the old preview in GitHub
