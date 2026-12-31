@@ -49,24 +49,24 @@ Real-time computer vision system that searches target classes (Santas) using ult
 │ ├── detector.py
 │ └── arduino.ino
 │
-├── models/    # YOLO-Weights (under AGPL-3.0)
-│ ├── LICENSE    # AGPL-3.0 for weights, used here
-│ ├── NOTICE.txt
+├── models/
 │ └── santa_claus_weights.pt
 │
 ├── media/
+│ ├── LICENSE # MIT LICENSE
 │ ├── *.jpg
 │ ├── *.webp
 │ └── *.mp4
 │
 ├── cad/    # 3D-Models from CAD: Kompas-3D
+│ ├── LICENSE # MIT LICENSE
 │ ├── stl/    # Turret parts for 3D-printing
 │ │ └── *.stl
 │ └── source/
 │   ├── *.m3d   # Kompas 3D Part
 │   └── *.a3d   # Kompas 3D Assembly
 │
-├── LICENSE # Main (MIT) License
+├── LICENSE # AGPL-3.0 (because of ultralytics)
 └── README.md
 ```
 

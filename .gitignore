@@ -3,3 +3,4 @@ runs/
 src/train.py
 src/test.py
 data/
+models/yolo26n.pt
